@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일본어 발음 연습</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#202638;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh;display:grid;place-items:center}
+.app{width:min(680px,100%);background:white;border-radius:22px;padding:clamp(20px,5vw,38px);box-shadow:0 12px 40px #24345a14}
+h1{font-size:clamp(23px,4vw,30px);margin:0 0 8px}.sub{color:#687187;margin:0 0 24px}
+.tabs{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap}.tab{flex:1;min-width:100px;background:#edf0fb;color:#3546a4}.tab.active{background:#4459d8;color:#fff}\n.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+select,input,button{font:inherit;border-radius:12px;padding:12px 14px;border:1px solid #d9deea}
+select{background:#fff;color:#202638}button{cursor:pointer;border:0;font-weight:650}
+.primary{background:#4459d8;color:white}.secondary{background:#edf0fb;color:#3546a4}.muted{background:#f1f3f7;color:#465066}
+.stage-info{font-size:14px;color:#69738a;margin:18px 0 10px}
+.progress{height:8px;background:#edf0f6;border-radius:99px;overflow:hidden}.bar{height:100%;width:0;background:#596ee8;transition:width .2s}
+.quiz{margin:28px 0 20px;text-align:center;background:#f7f8fd;border-radius:18px;padding:30px 16px}
+.kana{font-size:clamp(76px,16vw,112px);line-height:1.2;font-weight:600}
+.prompt{color:#7a8499;margin-top:8px}
+.answer{display:flex;gap:10px;margin:16px 0}.answer input{flex:1;min-width:0;font-size:18px;outline-color:#6678e8}
+.feedback{min-height:28px;font-weight:650;text-align:center;margin:12px 0}.ok{color:#168451}.no{color:#c24b4b}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.stats{display:flex;justify-content:center;gap:24px;color:#667187;font-size:14px;margin-top:24px}
+.rows{margin-top:26px;border-top:1px solid #edf0f5;padding-top:18px}.rows h2{font-size:16px;margin:0 0 12px}
+.grid{display:flex;flex-direction:column;gap:10px}
+.kana-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:stretch}
+.row-label{font-size:12px;color:#778197;font-weight:700;align-self:center}
+.cell{background:#f6f7fb;border-radius:10px;padding:8px 4px;text-align:center;min-width:0}.cell b{display:block;font-size:22px}.cell small{color:#778197;font-size:11px}
+@media(max-width:460px){.kana-row{gap:4px}.cell{padding:7px 2px}.cell b{font-size:20px}.cell small{font-size:10px}}
+@media(max-width:460px){body{padding:12px}.answer{flex-direction:column}.answer button{width:100%}}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>일본어 발음 연습</h1>
+  <p class="sub">일본어 글자를 보고 발음을 한글 또는 영어로 입력해 보세요.</p>
+  <div class="tabs" role="tablist" aria-label="문자 종류">
+    <button class="tab active" type="button" data-mode="hira">히라가나</button>
+    <button class="tab" type="button" data-mode="kata">카타카나</button>
+    <button class="tab" type="button" data-mode="mix">히라가나 + 카타카나</button>
+  </div>
+  <div class="top">
+    <label for="stage">학습 단계</label>
+    <select id="stage">
+      <option value="0">1단계 · あ행</option><option value="1">2단계 · あ행 + か행</option>
+      <option value="2">3단계 · あ~さ행</option><option value="3">4단계 · あ~た행</option>
+      <option value="4">5단계 · あ~な행</option><option value="5">6단계 · あ~は행</option>
+      <option value="6">7단계 · あ~ま행</option><option value="7">8단계 · あ~や행</option>
+      <option value="8">9단계 · あ~ら행</option><option value="9">10단계 · 전체 (わ행·ん 포함)</option>
+    </select>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="secondary" id="showRows">현재 단계 글자표</button>
+      <button class="secondary" id="showAllRows">전체 글자표</button>
+    </div>
+  </div>
+  <div class="stage-info" id="stageInfo"></div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <section class="quiz"><div class="kana" id="kana">あ</div><div class="prompt">이 글자의 발음을 입력하세요 (예: a 또는 아)</div></section>
+  <form class="answer" id="form">
+    <input id="guess" autocomplete="off" placeholder="한글 또는 영어 발음" aria-label="발음 입력">
+    <button class="primary" type="submit">정답 확인</button>
+  </form>
+  <div class="feedback" id="feedback" aria-live="polite"></div>
+  <div class="actions"><button class="secondary" id="hint">정답 보기</button><button class="muted" id="next">다음 문제</button></div>
+  <div class="stats"><span>맞힌 개수: <b id="correct">0</b></span><span>시도: <b id="attempts">0</b></span></div>
+  <section class="rows" id="rows" hidden><h2 id="rowsTitle">현재 단계 글자표</h2><div class="grid" id="grid"></div></section>
+</main>
+<script>
+const rows = [
+ [['あ','a','아'],['い','i','이'],['う','u','우'],['え','e','에'],['お','o','오']],
+ [['か','ka','카'],['き','ki','키'],['く','ku','쿠'],['け','ke','케'],['こ','ko','코']],
+ [['さ','sa','사'],['し','shi','시'],['す','su','스'],['せ','se','세'],['そ','so','소']],
+ [['た','ta','타'],['ち','chi','치'],['つ','tsu','츠'],['て','te','테'],['と','to','토']],
+ [['な','na','나'],['に','ni','니'],['ぬ','nu','누'],['ね','ne','네'],['の','no','노']],
+ [['は','ha','하'],['ひ','hi','히'],['ふ','fu','후'],['へ','he','헤'],['ほ','ho','호']],
+ [['ま','ma','마'],['み','mi','미'],['む','mu','무'],['め','me','메'],['も','mo','모']],
+ [['や','ya','야'],['ゆ','yu','유'],['よ','yo','요']],
+ [['ら','ra','라'],['り','ri','리'],['る','ru','루'],['れ','re','레'],['ろ','ro','로']],
+ [['わ','wa','와'],['を','wo','오'],['ん','n','응']]
+];
+const kataRows = [
+ [['ア','a','아'],['イ','i','이'],['ウ','u','우'],['エ','e','에'],['オ','o','오']],
+ [['カ','ka','카'],['キ','ki','키'],['ク','ku','쿠'],['ケ','ke','케'],['コ','ko','코']],
+ [['サ','sa','사'],['シ','shi','시'],['ス','su','스'],['セ','se','세'],['ソ','so','소']],
+ [['タ','ta','타'],['チ','chi','치'],['ツ','tsu','츠'],['テ','te','테'],['ト','to','토']],
+ [['ナ','na','나'],['ニ','ni','니'],['ヌ','nu','누'],['ネ','ne','네'],['ノ','no','노']],
+ [['ハ','ha','하'],['ヒ','hi','히'],['フ','fu','후'],['ヘ','he','헤'],['ホ','ho','호']],
+ [['マ','ma','마'],['ミ','mi','미'],['ム','mu','무'],['メ','me','메'],['モ','mo','모']],
+ [['ヤ','ya','야'],['ユ','yu','유'],['ヨ','yo','요']],
+ [['ラ','ra','라'],['リ','ri','리'],['ル','ru','루'],['レ','re','레'],['ロ','ro','로']],
+ [['ワ','wa','와'],['ヲ','wo','오'],['ン','n','응']]
+];
+let mode='hira',pool=[],current=null,correct=0,attempts=0,answered=false;
+const $=id=>document.getElementById(id);
+function updatePool(){
+ const n=Number($('stage').value);
+ const hira=rows.slice(0,n+1).flat(),kata=kataRows.slice(0,n+1).flat();
+ pool=mode==='hira'?hira:mode==='kata'?kata:[...hira,...kata];
+ $('stageInfo').textContent=`${mode==='hira'?'히라가나':mode==='kata'?'카타카나':'히라가나 + 카타카나'} · 현재 단계: ${$('stage').selectedOptions[0].text.split('·')[1].trim()} · ${pool.length}글자`;
+ $('bar').style.width=`${(n+1)/10*100}%`;renderGrid();nextQuestion();
+}
+function nextQuestion(){
+ let candidate=pool[Math.floor(Math.random()*pool.length)];
+ if(pool.length>1&&current&&candidate[0]===current[0])candidate=pool[(pool.indexOf(candidate)+1)%pool.length];
+ current=candidate;answered=false;$('kana').textContent=current[0];$('guess').value='';
+ $('feedback').textContent='';$('feedback').className='feedback';$('guess').focus();
+}
+function check(e){
+ if(e)e.preventDefault();
+ // 첫 번째 Enter는 채점, 채점 후 Enter를 다시 누르면 다음 문제로 이동
+ if(answered){nextQuestion();return;}
+ const value=$('guess').value.trim().toLowerCase().replace(/\s+/g,'');
+ if(!value){$('feedback').textContent='발음을 입력해 주세요.';return;}
+ attempts++;$('attempts').textContent=attempts;answered=true;
+ if(value===current[1]||value===current[2]){
+  correct++;$('correct').textContent=correct;$('feedback').textContent='정답입니다! 잘했어요 🎉';$('feedback').className='feedback ok';
+ }else{$('feedback').textContent=`아쉬워요. 정답은 ${current[1]} 또는 ${current[2]} 입니다.`;$('feedback').className='feedback no';}
+}
+function renderGrid(full=false){
+ const source=full
+  ? (mode==='hira'?rows.flat():mode==='kata'?kataRows.flat():[...rows.flat(),...kataRows.flat()])
+  : pool;
+ $('rowsTitle').textContent=full
+  ? (mode==='hira'?'히라가나 전체 글자표':mode==='kata'?'카타카나 전체 글자표':'히라가나 + 카타카나 전체 글자표')
+  : '현재 단계 글자표';
+ const groups=[];
+ const addRows=(data,limit,scriptLabel)=>data.slice(0,limit).forEach((items,i)=>{
+  const rowNames=['あ행','か행','さ행','た행','な행','は행','ま행','や행','ら행','わ행'];
+  const cells=items.map(([k,r,ko])=>`<div class="cell"><b>${k}</b><small>${r} · ${ko}</small></div>`).join('');
+  groups.push(`<div><div class="row-label">${scriptLabel} ${rowNames[i]}</div><div class="kana-row">${cells}</div></div>`);
+ });
+ const limit=full?10:Number($('stage').value)+1;
+ if(mode==='hira')addRows(rows,limit,'히라가나');
+ else if(mode==='kata')addRows(kataRows,limit,'카타카나');
+ else {addRows(rows,limit,'히라가나');addRows(kataRows,limit,'카타카나');}
+ $('grid').innerHTML=groups.join('');
+}
+$('form').addEventListener('submit',check);$('next').addEventListener('click',nextQuestion);
+$('hint').addEventListener('click',()=>{$('feedback').textContent=`정답: ${current[1]} 또는 ${current[2]}`;$('feedback').className='feedback';answered=true;});
+$('stage').addEventListener('change',updatePool);
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+ mode=btn.dataset.mode;
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===btn));
+ updatePool();
+}));
+$('showRows').addEventListener('click',()=>{
+ $('rows').hidden=!$('rows').hidden;
+ $('showRows').textContent=$('rows').hidden?'현재 단계 글자표':'글자표 닫기';
+ if(!$('rows').hidden)renderGrid(false);
+});
+$('showAllRows').addEventListener('click',()=>{
+ const opening=$('rows').hidden||$('rowsTitle').textContent.includes('현재 단계');
+ $('rows').hidden=!opening;
+ $('showAllRows').textContent=opening?'전체 글자표 닫기':'전체 글자표';
+ if(opening)renderGrid(true);
+});
+updatePool();
+</script>
+</body>
+</html>
